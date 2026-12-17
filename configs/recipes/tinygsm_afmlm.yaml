@@ -1,0 +1,241 @@
+# @package _global_
+mode: train
+is_di4c: false
+is_di4c_deterministic: true
+seed: 1
+loader:
+  global_batch_size: 128
+  eval_global_batch_size: 64
+  batch_size: 16
+  eval_batch_size: 8
+  num_workers: 0
+  pin_memory: true
+sampling:
+  predictor: ancestral
+  steps:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  - 32
+  p_nucleus: 1.0
+  num_sample_batches: 1
+  temperature: 1.0
+  initial_noise_scale: 1.0
+  final_categorical: false
+  endpoint_temperature: 1.0
+  solver: euler
+  gamma: 0.0
+training:
+  loss_type: flow
+  ema: 0.9999
+  antithetic_sampling: true
+  sampling_eps: 0.001
+  finetune_path: ''
+  not_sampling_t: false
+  load_ema: false
+eval:
+  checkpoint_path: ''
+  gsm8k_scheduler_spec: null
+  disable_ema: false
+  compute_generative_perplexity: false
+  perplexity_batch_size: 8
+  compute_perplexity_on_sanity: false
+  gen_ppl_eval_model_name_or_path: gpt2-large
+  generate_samples: false
+  generated_samples_path: ${cwd:}/samples.json
+  gsm8k_test_n: 256
+  gsm8k_exec_timeout: 5.0
+  gsm8k_samples_dir: ${cwd:}/samples
+optim:
+  name: adamw
+  weight_decay: 0.01
+  lr: 0.0003
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1.0e-08
+trainer:
+  _target_: lightning.Trainer
+  accelerator: cuda
+  num_nodes: 1
+  devices: 8
+  accumulate_grad_batches: 1
+  gradient_clip_val: 1.0
+  precision: bf16
+  num_sanity_val_steps: 1
+  max_steps: 200000
+  log_every_n_steps: 10
+  limit_train_batches: 1.0
+  limit_val_batches: 1
+  val_check_interval: 5000
+  check_val_every_n_epoch: null
+wandb:
+  project: tinygsm
+  notes: FLM
+  group: null
+  job_type: null
+  name: null
+  id: null
+  tags:
+  - ${data.train}
+  - ${algo.name}
+  save_dir: null
+checkpointing:
+  save_dir: ???
+  resume_from_ckpt: false
+  resume_ckpt_path: null
+callbacks:
+  checkpoint_every_n_steps:
+    _target_: lightning.pytorch.callbacks.ModelCheckpoint
+    save_top_k: -1
+    save_last: false
+    dirpath: ${checkpointing.save_dir}/checkpoints
+    verbose: true
+    auto_insert_metric_name: false
+    every_n_train_steps: 20000
+  learning_rate_monitor:
+    _target_: lightning.pytorch.callbacks.LearningRateMonitor
+    logging_interval: step
+data:
+  train: tinygsm
+  valid: tinygsm
+  tokenizer_name_or_path: HuggingFaceTB/SmolLM-135M
+  cache_dir: ???
+  wrap: false
+  streaming: false
+  insert_train_eos: true
+  insert_valid_eos: true
+  separator: \n
+  train_on_prompt: false
+  train_on_pad: true
+  val_ratio: 0.01
+  val_seed: 42
+  filter_too_long: true
+model:
+  name: small
+  type: ddit
+  hidden_size: 768
+  cond_dim: 128
+  length: 512
+  n_blocks: 12
+  n_heads: 12
+  scale_by_sigma: true
+  dropout: 0.1
+  tie_word_embeddings: false
+  vocab_lookup: true
+strategy:
+  _target_: lightning.pytorch.strategies.DDPStrategy
+  find_unused_parameters: false
+noise:
+  type: log-linear
+  parameterization: log-linear
+  eps: 0
+  denoiser_latent_conditioning: -1
+  freeze_encoder: false
+  freeze_decoder: false
+lr_scheduler:
+  _target_: transformers.get_constant_schedule_with_warmup
+  num_warmup_steps: 500
+prior:
+  type: none
+  latent_width: 0
+  latent_height: 0
+algo:
+  name: afmlm
+  backbone: dit
+  parameterization: mean
+  time_conditioning: true
+  T: 0
+  causal_attention: false
+  ignore_bos: false
+  t_max: 1.0
+  t_min: 0.0
+  double_temb: true
+  skip_time_reparam: true
+  add_boundary: fixed
+  diagonal_fraction: 0.5
+  offdiagonal_sampling: uniform_diff
+  set_midpoint: midpoint
+  boundary_prob: 32
+  distillation_method: PSD
+  entmax_temp_lsd: 2.0
+  backprop_entmax_temp_lsd: false
+  learnable_loss_weighting: false
+  use_mse_loss_psd: false
+  rescale_offdiag_loss_psd: false
+  use_ema_for_psd_target: false
+  use_teacher_for_D_s_esd: true
+  use_teacher_for_D_t_lsd: false
+  initialize_student_from_teacher: true
+  teacher_path: ???
+  distillation_stage: joint
+  policy_time_conditioning: start_end_local
+  policy_global_time_target: gap
+  student_init_path: ''
+  student_init_use_ema: true
+  diagonal_time_gap: 0.0
+  adaptive_loss_weighting: false
+  adaptive_loss_weighting_power: 0.5
+  adaptive_loss_weighting_c: 0.001
+  lsd_student_diagonal_endpoint: false
+  eulerian_fd_step: 0.001
+  eulerian_endpoint_velocity_weighting: false
+  eulerian_endpoint_entmax_ce: false
+  source_mode: rollout_self_distill
+  rollout_steps: 32
+  teacher_source_grid: source_interval
+  source_rollout_stage_steps: 2000
+  source_rollout_min_steps: 2
+  source_endpoint_aux_weight: 1.0
+  source_aux_half_fraction: 0.0
+  source_aux_clock_weight: 0.0
+  source_high_time_fraction: 0
+  source_high_time_min: 0.5
+  time_reparam_lut_path: ''
+  time_reparam_lut: null
+  inference_uniform_grid: false
+  teacher_use_ema: true
+  shared_time_fraction: 0.0
+  sample_clean: none
+  source_time_max: 0.999
+  velocity_eps: 0.0
+  clock_loss_weight: 1.0
+  diagonal_clock_loss_type: log_speed
+  clock_parameterization: exp
+  lsd_clock_loss_type: rate
+  clock_head_hidden_dim: 128
+  clock_head_detach: true
+  clock_head_norm: layernorm
+  clock_head_activation: relu
+  clock_output_parameterization: softplus
+  clock_target_standardization: false
+  clock_target_stats_decay: 0.99
+  clock_target_std_floor: 0.1
+  offdiag_clock_loss_type: log_speed
+  clock_mode: learned
+  scheduler:
+    order: soft_eb
+    sigmoid_sharpness: 8.0
+    sigmoid_center_range:
+    - 0.1
+    - 0.9
+    power_log_range: 1.0986123
+    static_rank_signal: confidence
+    static_rank_curve: sigmoid
+    beta: 0.75
+    soft_budget: false
+    budget: cosine
+    gate_width: 0.5
+    gate_speed: 24
+    commit: none
+    threshold: 0.9
+    eb_error_proxy: confidence
+    eb_gamma: 3.0
+    eb_temperature: 0.3
+    speed_floor: 0.1
+    eb_rank_temperature: 0
+  time_mu_s: -2.5
+  time_sigma_s: 1.0
+  time_mu_t: -1.0
+  time_sigma_t: 1.0

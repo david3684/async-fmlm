@@ -1,0 +1,19 @@
+# Asynchronous Flow Language Model (aFLM, diffusion-forcing teacher):
+# Every generated token draws its own local time; shared_time_fraction of the
+# rows share one synchronous clock instead (1.0 recovers synchronous FLM).
+name: aflm
+scheduler_mode: diffusion_forcing
+shared_time_fraction: 0.0
+sample_clean: none            # uniform: reveal a uniform random fraction of each row
+backbone: dit
+parameterization: mean
+time_conditioning: True
+causal_attention: False
+T: 0
+t_min: 0.0
+t_max: 1.0
+double_temb: False
+learnable_loss_weighting: False
+skip_time_reparam: True       # condition on and corrupt with physical time
+init_mdlm_ckpt_path: null     # MDLM EMA warm start (TinyGSM)
+ignore_bos: False

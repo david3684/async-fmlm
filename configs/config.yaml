@@ -1,0 +1,107 @@
+defaults:
+  - _self_
+  - /callbacks: [checkpoint_every_n_steps, learning_rate_monitor]
+  - /data: tinygsm
+  - /model: small
+  - /strategy: ddp
+  - /noise: log-linear
+  - /lr_scheduler: constant_warmup
+  - /prior: none
+  - /algo: aflm
+
+mode: train  # main.py only trains; evaluation scripts live in scripts/eval
+
+# di4c configs:
+is_di4c: False
+is_di4c_deterministic: True
+
+seed: 1
+
+loader:
+  global_batch_size: 512
+  eval_global_batch_size: ${.global_batch_size}
+  # Note: batch_size and eval_batch_size are **per machine**
+  batch_size: ${div_up:${.global_batch_size}, ${eval:${trainer.devices} * ${trainer.num_nodes}}}
+  eval_batch_size: ${div_up:${.eval_global_batch_size}, ${eval:${trainer.devices} * ${trainer.num_nodes}}}
+  num_workers: 4
+  pin_memory: True
+
+sampling:
+  predictor: ancestral  # ancestral_cache (only for MDLM), ancestral, analytic
+  steps: [1024]
+  p_nucleus: 1.0
+  temperature: 1.0
+  # Continuous FMLM sampler controls. Defaults preserve greedy decoding from
+  # unit Gaussian noise; endpoint_temperature is used only when the final
+  # endpoint is sampled categorically.
+  initial_noise_scale: 1.0
+  final_categorical: False
+  endpoint_temperature: 1.0
+  solver: euler
+  gamma: 0.0
+
+training:
+  loss_type: flow
+  ema: 0.9999
+  antithetic_sampling: True
+  sampling_eps: 1e-3
+  finetune_path: ''
+  not_sampling_t: False
+  load_ema: False  # load EMA parameters when finetuning
+
+eval:
+  checkpoint_path: ''  # Used to evaluate a checkpoint after training.
+  gsm8k_scheduler_spec: null  # Optional second GSM8K pass using an AdaptiveScheduler.
+  disable_ema: False
+  compute_generative_perplexity: False
+  perplexity_batch_size: 8
+  compute_perplexity_on_sanity: False
+  gen_ppl_eval_model_name_or_path: gpt2-large  # gpt2-large, meta-llama/Llama-2-7b-hf, meta-llama/Llama-3.1-8B
+  generate_samples: False
+
+optim:
+  name: adamw
+  weight_decay: 0
+  lr: 3e-4
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1e-8
+
+trainer:
+  _target_: lightning.Trainer
+  accelerator: cuda
+  num_nodes: 1
+  devices: ${device_count:}
+  accumulate_grad_batches: ${div_up:${loader.global_batch_size}, ${eval:${trainer.devices} * ${loader.batch_size} * ${trainer.num_nodes}}}
+  gradient_clip_val: 1.0
+  precision: 'bf16'
+  num_sanity_val_steps: 2
+  max_steps: 1_000_000
+  log_every_n_steps: 100
+  limit_train_batches: 1.0   # train on full dataset, can be used to toggle quick run
+  limit_val_batches: 1.0     # validate on full dataset, can be used to toggle quick run
+  val_check_interval: 5000
+
+wandb:
+  project: async-fmlm
+  notes: null
+  group: null
+  job_type: null
+  name: null
+  id: null
+  tags:
+    - ${data.train}
+    - ${algo.name}
+
+hydra:
+  run:
+    dir: ./outputs/${data.train}/${now:%Y.%m.%d}/${now:%H%M%S}
+  job:
+    chdir: true
+
+checkpointing:
+  # Use custom `save_dir` if, e.g., saving to S3 bucket, otherwise leave this parameter as is
+  save_dir: ${cwd:}
+  # Note: `checkpoints` path should correspond to `checkpoint_every_n_steps.dirpath`
+  resume_from_ckpt: false
+  resume_ckpt_path: ${.save_dir}/checkpoints/last.ckpt

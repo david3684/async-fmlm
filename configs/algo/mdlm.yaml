@@ -1,0 +1,18 @@
+# Masked Diffusion LM (MDLM) — absorbing-state discrete diffusion.
+# Ported from s-flm (configs/algo/mdlm.yaml). The s-flm-trained TinyGSM
+# checkpoint loads into this repo's DIT unchanged; only the MDLM algorithm
+# (algo.MDLM) and its ancestral sampler are repo-local. Eval reuses the
+# shared FMLM+ GSM8K harness (mode=ppl_eval + eval.gsm8k_test_n>0).
+
+name: mdlm
+backbone: dit
+parameterization: subs
+time_conditioning: False
+T: 0  # 0 = continuous time
+causal_attention: False
+ignore_bos: False
+diffusion_type: absorbing
+loss_type: elbo            # elbo / low_var
+
+# log_probs for training/eval; logits is sampling-only.
+post_process_mode: log_probs

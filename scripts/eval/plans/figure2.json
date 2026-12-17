@@ -1,0 +1,41 @@
+{
+  "continuous_shared": {
+    "kind": "continuous",
+    "order": "shared"
+  },
+  "static_entropy_power": {
+    "kind": "continuous",
+    "order": "static_rank",
+    "static_rank_signal": "entropy",
+    "static_rank_curve": "power",
+    "power_log_range": 1.0986123
+  },
+  "continuous_cos_v48_w0.5": {
+    "kind": "continuous",
+    "order": "adaptive_confidence",
+    "beta": 0.75,
+    "soft_budget": true,
+    "budget": "cosine",
+    "gate_speed": 48.0,
+    "gate_width": 0.5
+  },
+  "continuous_eb_confidence_g3_t0.3_v24_rank0": {
+    "kind": "continuous",
+    "order": "soft_eb",
+    "eb_error_proxy": "confidence",
+    "eb_gamma": 3.0,
+    "eb_temperature": 0.3,
+    "speed_floor": 0.1,
+    "gate_speed": 24.0,
+    "eb_rank_temperature": 0.0
+  },
+  "continuous_cos_v24_w0.5": {
+    "kind": "continuous",
+    "order": "adaptive_confidence",
+    "beta": 0.75,
+    "soft_budget": true,
+    "budget": "cosine",
+    "gate_speed": 24.0,
+    "gate_width": 0.5
+  }
+}

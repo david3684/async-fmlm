@@ -1,0 +1,33 @@
+# Port of s-flm's `tiny-gsm` data config.
+# Used for apples-to-apples comparison: same HF dataset, same tokenizer,
+# same separator / prompt-mask / pad / wrap conventions, same val split seed.
+#
+# Notes:
+# - Default tokenizer is HuggingFaceTB/SmolLM-135M to match s-flm's
+#   tinygsm baselines (mdlm.sh / flm_default.sh override the yaml to this).
+# - `wrap=False`, `train_on_prompt=False`, `train_on_pad=True`,
+#   `filter_too_long=True` matches s-flm's mdlm / flm scripts (i.e. the
+#   "small_lm_default" setup most commonly used for apples-to-apples).
+# - Cache layout is identical to s-flm's, keyed on
+#   `tiny_gsm_bs{model.length}_<mask_tag><filter_tag><wrap_tag><pad_tag>_<tokenizer_tag>`,
+#   so caches built by either repo can be reused by the other.
+
+train: tinygsm
+valid: tinygsm
+tokenizer_name_or_path: HuggingFaceTB/SmolLM-135M
+cache_dir: ./cache/tinygsm
+wrap: False
+streaming: False
+insert_train_eos: True
+insert_valid_eos: True
+# SINGLE-QUOTED on purpose: YAML '\n' is the literal two-char string backslash+n
+# (not a real newline), matching s-flm's tiny-gsm.yaml and the shared
+# `sflm_tinygsm` cache the checkpoints were trained on. The GSM8K-test eval
+# reads this value (see TrainerBase._load_gsm8k_test_eval_data) so the
+# prompt->code boundary matches training. Retrain + eval both use this.
+separator: '\n'
+train_on_prompt: False
+train_on_pad: True
+val_ratio: 0.01   # ~100k examples held out
+val_seed: 42
+filter_too_long: True

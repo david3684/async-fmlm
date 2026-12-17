@@ -1,0 +1,176 @@
+# @package _global_
+mode: train
+is_di4c: false
+is_di4c_deterministic: true
+seed: 1
+loader:
+  global_batch_size: 256
+  eval_global_batch_size: 256
+  batch_size: 128
+  eval_batch_size: 64
+  num_workers: 0
+  pin_memory: true
+sampling:
+  predictor: ancestral
+  steps:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  - 32
+  p_nucleus: 1.0
+  num_sample_batches: 1
+  temperature: 1.0
+  initial_noise_scale: 1.0
+  final_categorical: false
+  endpoint_temperature: 1.0
+  solver: euler
+  gamma: 0.0
+training:
+  loss_type: flow
+  ema: 0.9999
+  antithetic_sampling: true
+  sampling_eps: 0.001
+  finetune_path: ''
+  not_sampling_t: false
+  load_ema: false
+eval:
+  checkpoint_path: ''
+  disable_ema: false
+  compute_generative_perplexity: false
+  perplexity_batch_size: 8
+  compute_perplexity_on_sanity: false
+  gen_ppl_eval_model_name_or_path: gpt2-large
+  generate_samples: false
+  generated_samples_path: ${cwd:}/samples.json
+  sflm_sudoku_num_eval: 256
+optim:
+  name: adamw
+  weight_decay: 0
+  lr: 0.0003
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1.0e-08
+trainer:
+  _target_: lightning.Trainer
+  accelerator: cuda
+  num_nodes: 1
+  devices: 2
+  accumulate_grad_batches: 1
+  gradient_clip_val: 1.0
+  precision: bf16
+  num_sanity_val_steps: 0
+  max_steps: 10000
+  log_every_n_steps: 10
+  limit_train_batches: 1.0
+  limit_val_batches: 0
+  val_check_interval: 1000
+  check_val_every_n_epoch: null
+wandb:
+  project: async-fmlm
+  notes: FLM
+  group: null
+  job_type: null
+  name: null
+  id: null
+  tags:
+  - ${data.train}
+  - ${algo.name}
+checkpointing:
+  save_dir: ???
+  resume_from_ckpt: false
+  resume_ckpt_path: null
+callbacks:
+  checkpoint_every_n_steps:
+    _target_: lightning.pytorch.callbacks.ModelCheckpoint
+    save_top_k: -1
+    save_last: false
+    dirpath: ${checkpointing.save_dir}/checkpoints
+    verbose: true
+    auto_insert_metric_name: false
+    every_n_train_steps: 10000
+  learning_rate_monitor:
+    _target_: lightning.pytorch.callbacks.LearningRateMonitor
+    logging_interval: step
+data:
+  train: sudoku
+  valid: sudoku
+  tokenizer_name_or_path: sudoku
+  cache_dir: ???
+  wrap: false
+  streaming: false
+  insert_train_eos: false
+  insert_valid_eos: false
+  difficulty: hard
+  num_train: 48000
+  num_valid: 2000
+  data_seed: 42
+  sudoku_num_workers: 8
+model:
+  name: mini
+  type: ddit
+  hidden_size: 512
+  cond_dim: 128
+  length: 180
+  n_blocks: 8
+  n_heads: 8
+  scale_by_sigma: true
+  dropout: 0.1
+  tie_word_embeddings: false
+  vocab_lookup: true
+strategy:
+  _target_: lightning.pytorch.strategies.DDPStrategy
+  find_unused_parameters: false
+noise:
+  type: log-linear
+  parameterization: log-linear
+  eps: 0
+  denoiser_latent_conditioning: -1
+  freeze_encoder: false
+  freeze_decoder: false
+lr_scheduler:
+  _target_: transformers.get_constant_schedule_with_warmup
+  num_warmup_steps: 500
+prior:
+  type: none
+  latent_width: 0
+  latent_height: 0
+algo:
+  name: afmlm_prescribed
+  backbone: dit
+  parameterization: mean
+  time_conditioning: true
+  T: 0
+  causal_attention: false
+  ignore_bos: false
+  t_max: 1.0
+  t_min: 0.0
+  double_temb: true
+  skip_time_reparam: true
+  add_boundary: fixed
+  diagonal_fraction: 0.5
+  offdiagonal_sampling: uniform_diff
+  set_midpoint: midpoint
+  boundary_prob: 32
+  distillation_method: PSD
+  learnable_loss_weighting: false
+  use_mse_loss_psd: false
+  rescale_offdiag_loss_psd: false
+  use_ema_for_psd_target: false
+  initialize_student_from_teacher: false
+  teacher_path: ''
+  teacher_use_ema: false
+  hybrid_time_conditioning: start_end_local
+  policy_global_time_target: end
+  scheduler_mode: alg_order
+  hyper_p_log_range: 1.0986123
+  source_endpoint_aux_weight: 1.0
+  source_endpoint_aux_rollout_steps: 32
+  source_rollout_stage_steps: 2000
+  source_rollout_min_steps: 2
+  source_endpoint_aux_start_steps: 4000
+  source_endpoint_aux_student_only: true
+  source_endpoint_aux_full_fraction: 0.0
+  source_endpoint_aux_teacher_path: ''
+  source_endpoint_aux_teacher_use_ema: true

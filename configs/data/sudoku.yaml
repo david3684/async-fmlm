@@ -1,0 +1,28 @@
+# Port of s-flm's `sudoku` data config.
+# Used for apples-to-apples comparison against the s-flm sudoku baselines.
+#
+# Each example is `[BOS] partial_grid(89) [BOS] solution(89)` (180 tokens).
+# `attention_mask` is 0 on the prompt (first 91) and 1 on the solution
+# (last 89). Vocab = 12 (see SflmSudokuTokenizer in dataloader.py).
+#
+# The dataset is generated on first use via sudoku_generator and
+# cached under `{cache_dir}/sudoku_{difficulty}_train{N}_valid{M}_seed{S}/`.
+#
+# difficulty=extreme is special-cased: instead of generating, it loads
+# `{cache_dir}/sudoku_extreme_180`, a local conversion of the HuggingFace
+# sapientinc/sudoku-extreme dataset (first num_train/num_valid rows of
+# train.csv, in order). Prepare it with python -m scripts.data.prepare_sudoku_extreme.
+
+train: sudoku
+valid: sudoku
+tokenizer_name_or_path: sudoku
+cache_dir: data
+wrap: False
+streaming: False
+insert_train_eos: False
+insert_valid_eos: False
+difficulty: easy   # easy (40 clues) / medium (35 clues) / hard (30 clues) / extreme (pretokenized sapientinc/sudoku-extreme)
+num_train: 48000
+num_valid: 2000
+data_seed: 42
+sudoku_num_workers: 8
