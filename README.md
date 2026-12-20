@@ -14,9 +14,7 @@
 <div align="center">
 
 [![arXiv](https://img.shields.io/badge/arXiv-2610.42018-b31b1b?style=flat&logo=arxiv)](https://arxiv.org/abs/2610.42018)
-<!-- TODO: uncomment after HuggingFace upload
-[![HuggingFace](https://img.shields.io/badge/🤗_HuggingFace-FF9D00?style=flat&logoColor=white)](https://huggingface.co/TODO)
--->
+[![HuggingFace](https://img.shields.io/badge/🤗_HuggingFace-FF9D00?style=flat&logoColor=white)](https://huggingface.co/david3684/async-fmlm)
 
 </div>
 
@@ -47,25 +45,23 @@ Datasets are downloaded or generated automatically under `data/` on first run. E
 
 | Stage | TinyGSM | Sudoku |
 | ----- | ------- | ------ |
-| 1. MDLM | [`jdeschena/s-flm`](https://huggingface.co/jdeschena/s-flm) (`tinygsm/mdlm.ckpt`) | [scripts/train/sudoku_mdlm.sh](scripts/train/sudoku_mdlm.sh) |
-| 2. aFLM (teacher) | [scripts/train/tinygsm_aflm.sh](scripts/train/tinygsm_aflm.sh) | [scripts/train/sudoku_aflm.sh](scripts/train/sudoku_aflm.sh) |
-| 3. aFMLM (EB / Top-K / Sync) | [scripts/train/tinygsm_afmlm.sh](scripts/train/tinygsm_afmlm.sh) | [scripts/train/sudoku_afmlm.sh](scripts/train/sudoku_afmlm.sh) |
-| 3'. aFMLM (Alg. order, teacher-free) | — | [scripts/train/sudoku_afmlm_alg.sh](scripts/train/sudoku_afmlm_alg.sh) |
+| 1. aFLM (teacher) | [scripts/train/tinygsm_aflm.sh](scripts/train/tinygsm_aflm.sh) | [scripts/train/sudoku_aflm.sh](scripts/train/sudoku_aflm.sh) |
+| 2. aFMLM (EB / Top-K / Sync) | [scripts/train/tinygsm_afmlm.sh](scripts/train/tinygsm_afmlm.sh) | [scripts/train/sudoku_afmlm.sh](scripts/train/sudoku_afmlm.sh) |
+| 2'. aFMLM (Alg. order, teacher-free) | — | [scripts/train/sudoku_afmlm_alg.sh](scripts/train/sudoku_afmlm_alg.sh) |
 
 ```bash
 # TinyGSM
-python -c "from huggingface_hub import hf_hub_download; hf_hub_download('jdeschena/s-flm', 'tinygsm/mdlm.ckpt', local_dir='checkpoints')"
-mv checkpoints/tinygsm/mdlm.ckpt checkpoints/tinygsm_mdlm.ckpt
 NGPU=4 bash scripts/train/tinygsm_aflm.sh
 TEACHER=outputs/tinygsm_aflm/checkpoints/<epoch>-80000.ckpt NGPU=4 ORDER=eb NOISE=0.1 bash scripts/train/tinygsm_afmlm.sh
 
 # Sudoku (easy | medium | hard)
 export DIFFICULTY=hard
-NGPU=2 bash scripts/train/sudoku_mdlm.sh
-MDLM=outputs/sudoku_${DIFFICULTY}_mdlm/checkpoints/<epoch>-20000.ckpt NGPU=2 bash scripts/train/sudoku_aflm.sh
+NGPU=2 bash scripts/train/sudoku_aflm.sh
 TEACHER=outputs/sudoku_${DIFFICULTY}_aflm/checkpoints/<epoch>-20000.ckpt NGPU=2 bash scripts/train/sudoku_afmlm.sh
 NGPU=4 bash scripts/train/sudoku_afmlm_alg.sh
 ```
+
+Optionally, pass `MDLM=<ckpt>` to `tinygsm_aflm.sh` or `sudoku_aflm.sh` to initialize the aFLM teacher from an MDLM checkpoint ([scripts/train/sudoku_mdlm.sh](scripts/train/sudoku_mdlm.sh) for Sudoku, or `tinygsm/mdlm.ckpt` from [`jdeschena/s-flm`](https://huggingface.co/jdeschena/s-flm) for TinyGSM).
 
 ### Evaluation
 
@@ -87,17 +83,21 @@ python scripts/eval/sudoku_student_eval.py --name <name> --checkpoint <ckpt> \
 
 ## Checkpoints
 
-Pretrained aFLM teachers and aFMLM students will be released on HuggingFace soon. The TinyGSM MDLM initializer is from [`jdeschena/s-flm`](https://huggingface.co/jdeschena/s-flm) (`tinygsm/mdlm.ckpt`).
+Pretrained aFLM teachers and aFMLM students are available on HuggingFace at [`david3684/async-fmlm`](https://huggingface.co/david3684/async-fmlm):
+
+```bash
+hf download david3684/async-fmlm tinygsm/students/eb.ckpt --local-dir checkpoints
+```
 
 | Dataset | Model | Checkpoint | 1-step Acc. |
 | ------- | ----- | ---------- | ----------: |
-| **GSM8K** | aFLM teacher (80k / 240k) | `tinygsm/teachers/df_{80k,240k}.ckpt` | — |
+| **GSM8K** | aFLM teacher | `tinygsm/teachers/aflm.ckpt` | — |
 | | aFMLM (EB / Top-K) | `tinygsm/students/{eb,topk}.ckpt` | 11.45% / 10.46% |
-| **Sudoku (Easy)** | aFLM teacher | `sudoku/teachers/df_easy.ckpt` | — |
+| **Sudoku (Easy)** | aFLM teacher | `sudoku/teachers/aflm_easy.ckpt` | — |
 | | aFMLM (EB / Top-K / Alg. order) | `sudoku/students/{eb,topk,alg}_easy.ckpt` | 78.85% / 83.30% / 84.45% |
-| **Sudoku (Medium)** | aFLM teacher | `sudoku/teachers/df_medium.ckpt` | — |
+| **Sudoku (Medium)** | aFLM teacher | `sudoku/teachers/aflm_medium.ckpt` | — |
 | | aFMLM (EB / Top-K / Alg. order) | `sudoku/students/{eb,topk,alg}_medium.ckpt` | 62.45% / 55.90% / 49.75% |
-| **Sudoku (Hard)** | aFLM teacher | `sudoku/teachers/df_hard.ckpt` | — |
+| **Sudoku (Hard)** | aFLM teacher | `sudoku/teachers/aflm_hard.ckpt` | — |
 | | aFMLM (EB / Top-K / Alg. order) | `sudoku/students/{eb,topk,alg}_hard.ckpt` | 14.40% / 18.10% / 11.00% |
 
 ## BibTeX

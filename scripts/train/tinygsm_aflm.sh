@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# TinyGSM asynchronous flow language model (aFLM teacher), initialized from MDLM.
+# TinyGSM asynchronous flow language model (aFLM teacher).
+# Pass MDLM=<ckpt> to optionally initialize from an MDLM checkpoint.
 #
 # Paper setting: global batch 512, 250k steps (the 80k checkpoint is the
 # teacher used for distillation), LR 3e-4 with 2.5k warmup, no weight decay,
@@ -9,6 +10,7 @@
 # synchronous 32-step sampler and with the EB scheduler.
 #
 #   NGPU=4 bash scripts/train/tinygsm_aflm.sh [hydra overrides...]
+#   MDLM=checkpoints/tinygsm_mdlm.ckpt NGPU=4 bash scripts/train/tinygsm_aflm.sh
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 NGPU=${NGPU:-4}
@@ -16,16 +18,20 @@ ACCUM=${ACCUM:-$((8 / NGPU > 0 ? 8 / NGPU : 1))}
 GLOBAL_BATCH=${GLOBAL_BATCH:-512}
 BATCH=$((GLOBAL_BATCH / (NGPU * ACCUM)))
 NAME=${NAME:-tinygsm_aflm}
-MDLM=${MDLM:-$ROOT/checkpoints/tinygsm_mdlm.ckpt}
+MDLM=${MDLM:-}
 DATA=${DATA:-$ROOT/data/tinygsm}
 OUT=${OUT:-$ROOT/outputs/$NAME}
-[[ -f $MDLM ]] || { echo "MDLM checkpoint not found: $MDLM (see README)" >&2; exit 1; }
+MDLM_ARG=()
+if [[ -n $MDLM ]]; then
+  [[ -f $MDLM ]] || { echo "MDLM checkpoint not found: $MDLM" >&2; exit 1; }
+  MDLM_ARG=(algo.init_mdlm_ckpt_path="$MDLM")
+fi
 export HYDRA_FULL_ERROR=1 PYTHONUNBUFFERED=1
 cd "$ROOT"
 exec ${PYTHON:-python} main.py mode=train seed=1 \
   data=tinygsm data.cache_dir="$DATA" model=small model.length=512 \
   algo=aflm algo.shared_time_fraction=0.5 algo.sample_clean=uniform \
-  algo.init_mdlm_ckpt_path="$MDLM" \
+  "${MDLM_ARG[@]}" \
   loader.global_batch_size=$GLOBAL_BATCH loader.batch_size=$BATCH loader.eval_batch_size=16 \
   loader.num_workers=4 strategy.find_unused_parameters=false training.antithetic_sampling=True \
   trainer.devices=$NGPU trainer.accumulate_grad_batches=$ACCUM trainer.max_steps=250000 \
